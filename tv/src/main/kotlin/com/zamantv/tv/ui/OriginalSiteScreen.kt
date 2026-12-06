@@ -71,6 +71,18 @@ import java.util.Date
 import java.util.Locale
 
 /**
+ * A modern phone Chrome user agent. The site and its hosting are tuned for real
+ * browsers; WebView's default UA contains "wv" and makes some servers/CDNs and
+ * the site's own player treat the session as a low-capability client, which
+ * correlates with the playback cutting out after a few seconds. Using a phone
+ * Chrome UA keeps the session indistinguishable from the browser where playback
+ * is known to work.
+ */
+private const val PHONE_CHROME_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/124.0.0.0 Mobile Safari/537.36"
+
+/**
  * The original Zaman TV website, full screen inside the native television app.
  *
  * There is no browser chrome: no address bar, tabs or navigation buttons. Cookies, DOM
@@ -129,7 +141,23 @@ fun OriginalSiteScreen(
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             cacheMode = WebSettings.LOAD_DEFAULT
             textZoom = 100
+            // Behave like a real phone browser: many hosts and the site's own
+            // player branch on the user agent, and WebView's default UA makes
+            // some servers/CDNs treat the request as a low-capability client.
+            userAgentString = PHONE_CHROME_USER_AGENT
+            loadsImagesAutomatically = true
+            blockNetworkLoads = false
+            setSupportMultipleWindows(false)
+            // Keep the renderer responsive so media buffering is not starved.
+            setRenderPriority(WebSettings.RenderPriority.HIGH)
+            safeBrowsingEnabled = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                offscreenPreRaster = true
+            }
         }
+        // Force hardware acceleration for the WebView itself (the manifest flag
+        // alone is not always enough on every TV build).
+        view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
@@ -147,6 +175,18 @@ fun OriginalSiteScreen(
                 progress = 100
                 controller.record("page", "finished ${shortUrl(url)}")
                 controller.injectTvFocusStyles()
+                // Report the browser capabilities the site actually sees, so a
+                // real-device run shows whether service workers / connection
+                // info are available. No cookies, tokens or media URLs are read.
+                page?.evaluateJavascript(
+                    "(function(){try{console.info('zaman-diag', JSON.stringify({" +
+                        "sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller)," +
+                        "connection: (navigator.connection && navigator.connection.effectiveType) || 'none'," +
+                        "saveData: !!(navigator.connection && navigator.connection.saveData)," +
+                        "ua: navigator.userAgent" +
+                        "}));}catch(e){console.info('zaman-diag-error', e && e.message);}})()",
+                    null
+                )
                 page?.requestFocus()
             }
 
