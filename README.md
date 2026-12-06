@@ -2,13 +2,13 @@
 
 Two ways to watch **Zaman TV** on Android TV / Google TV / TV boxes:
 
-1. **Original Zaman TV website mode (default)** — [drtoysjo.com/zamantv](https://drtoysjo.com/zamantv/)
-   itself, full screen in a dedicated WebView: the site's own player, channels, schedule and
-   QR phone pairing.
+1. **Original Zaman TV mode (default)** — the site's live picture inside the native
+   channel-strip/player layout. The website owns its player and session; the app keeps its
+   own guide, controls and QR phone remote.
 2. **Native player mode** — a CRT-styled Media3/ExoPlayer app with its own channel catalogue,
    channel rail, guide and settings.
 
-Plus a separate premium smartphone remote that controls the native mode over your own Wi-Fi
+Plus a separate smartphone remote that controls either mode over your own Wi-Fi
 (QR + 6-digit code, no IP address).
 
 | Artifact | Package | Min SDK | Purpose |
@@ -78,11 +78,13 @@ forwarded. No account, no cloud, no internet required.
 
 ## Viewing modes (v1.2.0)
 
-**Original Zaman TV (primary, default)** loads the real website in a dedicated fullscreen
-WebView. JavaScript, DOM storage, cookies and the site's session are preserved, video
-fullscreen is supported, and the website's own player, channel buttons and QR phone pairing
-are used as-is. There is no address bar or browser UI. Press **BACK** for the Zaman TV menu
-(reload, site diagnostics, settings, switch to native).
+**Original Zaman TV (primary, default)** keeps the CRT channel strip, player frame and
+remote-style controls, while the website's own video is fitted into the player area.
+JavaScript, DOM storage, cookies and the site's session are preserved. The channel strip
+uses the site's four station buttons and labels, and selections are sent to those existing
+buttons; the app does not copy the site's media URLs. The native guide and QR/PIN phone
+remote remain available. Press **BACK** for the Zaman TV menu (reload, site diagnostics,
+settings, switch to native).
 
 The app does **not** intercept, rewrite or extract the site's media requests, and does not
 bypass any access control. If the website is down or its host answers HTTP 508, the TV shows
@@ -214,8 +216,7 @@ can also be started by hand from the **Actions** tab (*Build APKs* → *Run work
   **Original site diagnostics → CHECK PLAYBACK** to read the site's video state on your TV.
 * **Original mode needs the website to be up.** drtoysjo.com is on a shared host that
   answers `508 Resource Limit Is Reached` under load, for every visitor; the app reports it
-  and retries, but cannot fix it. The site's content, scheduling and pairing remain the
-  site owner's.
+  and retries, but cannot fix it. The site's content and scheduling remain the site owner's.
 * **WebView codecs:** Android WebView plays progressive MP4/WebM with the TV's hardware
   decoders; it has no native HLS. The site currently uses clip files (progressive), which is
   the compatible path. If it moves to HLS without an in-page MSE player, use the native

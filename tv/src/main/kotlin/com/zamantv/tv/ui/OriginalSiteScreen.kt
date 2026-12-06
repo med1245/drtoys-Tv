@@ -14,7 +14,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -83,12 +82,11 @@ private const val PHONE_CHROME_USER_AGENT =
         "Chrome/124.0.0.0 Mobile Safari/537.36"
 
 /**
- * The original Zaman TV website, full screen inside the native television app.
+ * The original site's player, embedded in the native television screen.
  *
- * There is no browser chrome: no address bar, tabs or navigation buttons. Cookies, DOM
- * and session storage and the site's own service worker are enabled, so its authorized
- * session and player behave exactly as in a normal browser. Media requests are left
- * completely alone — the website owns its player and its playback.
+ * The WebView keeps the site's authorized session and service worker, while its own
+ * surrounding page UI is hidden. Media requests are left completely alone — the
+ * website owns its player and playback.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -100,6 +98,7 @@ fun OriginalSiteScreen(
     onShowDiagnostics: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onSwitchToNative: () -> Unit,
+    crtEffects: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -108,7 +107,6 @@ fun OriginalSiteScreen(
     var loading by remember { mutableStateOf(true) }
     var progress by remember { mutableIntStateOf(0) }
     var failure by remember { mutableStateOf<SiteFailure?>(null) }
-    var hintVisible by remember { mutableStateOf(true) }
 
     val host = remember { FrameLayout(context) }
     val fullscreen = remember { FullscreenHolder() }
@@ -120,8 +118,8 @@ fun OriginalSiteScreen(
         view.overScrollMode = View.OVER_SCROLL_NEVER
         view.isHorizontalScrollBarEnabled = false
         view.isVerticalScrollBarEnabled = false
-        view.isFocusable = true
-        view.isFocusableInTouchMode = true
+        view.isFocusable = false
+        view.isFocusableInTouchMode = false
         view.setOnLongClickListener { true }
 
         view.settings.apply {
@@ -174,7 +172,8 @@ fun OriginalSiteScreen(
                 loading = false
                 progress = 100
                 controller.record("page", "finished ${shortUrl(url)}")
-                controller.injectTvFocusStyles()
+                controller.injectEmbeddedTvPresentation()
+                controller.refreshStations()
                 // Report the browser capabilities the site actually sees, so a
                 // real-device run shows whether service workers / connection
                 // info are available. No cookies, tokens or media URLs are read.
@@ -187,7 +186,6 @@ fun OriginalSiteScreen(
                         "}));}catch(e){console.info('zaman-diag-error', e && e.message);}})()",
                     null
                 )
-                page?.requestFocus()
             }
 
             override fun shouldOverrideUrlLoading(
@@ -339,22 +337,6 @@ fun OriginalSiteScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(7_000)
-        hintVisible = false
-    }
-
-    BackHandler {
-        when {
-            fullscreen.view != null ->
-                webView.loadUrl("javascript:document.exitFullscreen&&document.exitFullscreen()")
-            showDiagnostics -> onShowDiagnostics(false)
-            showMenu -> onMenu(false)
-            controller.canGoBack() -> controller.goBack()
-            else -> onMenu(true)
-        }
-    }
-
     Box(modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -372,6 +354,8 @@ fun OriginalSiteScreen(
             }
         )
 
+        CrtOverlay(Modifier.fillMaxSize(), enabled = crtEffects)
+
         if (loading && failure == null) {
             LoadingCard(progress)
         }
@@ -386,20 +370,6 @@ fun OriginalSiteScreen(
                 },
                 onNative = onSwitchToNative,
                 onDiagnostics = { onShowDiagnostics(true) }
-            )
-        }
-
-        if (hintVisible && !showMenu && !showDiagnostics && failure == null) {
-            Text(
-                "PRESS BACK FOR THE ZAMAN TV MENU",
-                color = Cream.copy(alpha = 0.72f),
-                fontSize = 10.sp,
-                letterSpacing = 2.sp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 22.dp)
-                    .background(Ink.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
             )
         }
 

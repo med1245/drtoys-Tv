@@ -18,38 +18,37 @@ television or phone was attached (`adb devices` empty). Therefore **UI appearanc
 remote D-pad focus, pairing, playback and reconnection were not executed on a
 device** — they are implemented and compiled, not observed.
 
-## Original website mode (v1.2.0) — run this first
+## Hybrid website player mode — run this first
 
 This is the primary mode and the one no build machine could exercise. Perform it on the TV
-before the native-mode checks below. Keep the remote handy; **BACK** opens the app menu.
+before the native-player checks below. The app keeps its native CRT layout and embeds only
+the website's player picture in the screen area.
 
-1. **Load** — launch the app. It should open `https://drtoysjo.com/zamantv/` full screen
-   (loading card with progress, then the site's living room). Expect no address bar.
-2. **Assets and JavaScript** — the room, logos, fonts and the Sony handset should render. If
-   the page is a blank frame, open **BACK → SITE DIAGNOSTICS** and read the `console` / `http`
-   lines: a JavaScript error or a failed asset is listed there.
-3. **Player initializes** — press OK on the site's power button (or on the television). The
-   site's OSD should light up. Then press **BACK → SITE DIAGNOSTICS → CHECK PLAYBACK**: the
+1. **Load** — launch the app. Confirm the native channel strip, Zaman TV header and bottom
+   controls appear around the video stage. The website's room, toy remote and page controls
+   should not appear in the screen area.
+2. **Player initializes** — the app should power on the website's TV automatically. Open
+   **BACK → SITE DIAGNOSTICS → CHECK PLAYBACK**: the
    probe prints each `<video>` element's `readyState`, `networkState`, `currentSrc` tail and
    error code. `readyState 4`, `error 0` on the active deck is a healthy player.
-4. **Actual playback** — a channel should play with sound. If the probe shows `error 4`
-   (SRC_NOT_SUPPORTED), report the clip extension/codec; WebView cannot play HLS.
-5. **Channel switching** — press the site's station keys (or CH +/− on the remote) through
-   all four stations. The picture must change; note any station that stays on a test card.
-6. **Audio** — VOL +/− on the TV remote is routed to the site's volume keys. Confirm the
-   site's volume meter moves and sound changes; no double volume jumps.
-7. **Fullscreen** — press the site's fullscreen button. Video should fill the screen and BACK
-   should leave it (the app calls the site's own `exitFullscreen`).
-8. **D-pad navigation** — arrows must move a visible amber focus outline between the site's
-   buttons; OK activates the focused control. If focus is invisible, say so — the outline is
-   injected but the site's own CSS may override it.
-9. **QR phone pairing (the site's own)** — press the site's phone-remote button. Its QR code
-   and code should appear. Scan it with a phone browser: the site's own remote page should
-   load and control the TV **without** using Zaman Remote. This is separate from our app.
-10. **Failure behaviour** — if the site answers 508, the TV must show "THE WEBSITE IS OVER ITS
+3. **Actual playback** — a channel should play with sound. If the probe shows `error 4`
+   (SRC_NOT_SUPPORTED), report the clip extension/codec; WebView supports the site's current
+   progressive clips, not native HLS.
+4. **Channel switching** — select Spacetoon, SpacePower, ARTeeNZ and MBC3 from the native
+   channel strip, then test CH +/−. The picture and selected channel should follow.
+5. **Audio** — VOL +/− on the TV remote is routed to the site's volume keys. Confirm the
+   site's volume meter moves and sound changes.
+6. **Fullscreen** — press FULL in the bottom controls. The native rail and toolbar should
+   hide while the website picture fills the app; press BACK to return.
+7. **D-pad navigation** — arrows must move the native amber focus ring through the channel
+   strip and controls; OK selects stations and buttons.
+8. **QR phone pairing** — press Connect Phone, scan the app's QR code with Zaman Remote, and
+   test channel up/down, volume and play/pause. The native phone remote must control the
+   website player through its existing controls.
+9. **Failure behaviour** — if the site answers 508, the player area must show "THE WEBSITE IS OVER ITS
     HOSTING LIMIT" with RETRY and a diagnostics button, not a blank screen.
-11. **Mode switch** — BACK → SWITCH TO NATIVE PLAYER: the native CRT interface must appear
-    and work. Settings → Viewing mode switches back; the choice must survive a restart.
+10. **Mode switch** — use Settings → Viewing mode to switch to the independent Media3 player,
+    then switch back. The selected mode must survive a restart.
 
 Record, for the report: TV model, WebView version (Settings → About → WebView, or
 `adb shell dumpsys webviewupdate`), the CHECK PLAYBACK output, and whether audio/fullscreen

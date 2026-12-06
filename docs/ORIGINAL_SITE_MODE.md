@@ -23,15 +23,15 @@ HTML, not a login wall or an error page:
 | Range helper | `live-worker.js` is a service worker that adds `X-TV-Range` when proxying byte ranges through `media.php` |
 | Phone remote | The site's own QR dialog opens a server-side "remote room" (`remoteRoom.url` + rotating code); the phone loads that URL and posts commands with the TV page's CSRF token |
 
-Practical consequences for an app that loads the page as a top-level document:
+Practical consequences for the app's WebView, which loads the page as its top-level document:
 
 * The site authorizes **the browser session**, not a specific device model, so a WebView
   that keeps its cookies is treated like any other browser.
 * Media stays same-origin, so the site's own player and its service worker work unchanged.
 * `frame-ancestors 'self'` only forbids embedding the page in another site's iframe. It does
   not affect loading the page as the app's own top-level document.
-* The site's phone remote is a **separate system** from this app's WebSocket remote. It does
-  not need our protocol: the QR code points at the site's own remote page.
+* The site's phone remote is separate from this app's WebSocket remote. The app uses its
+  own QR/PIN remote so the native guide and channel strip remain controllable.
 
 ### During investigation the host rate-limited this VM
 
@@ -44,22 +44,25 @@ error card that says so explicitly instead of a generic failure.
 
 ## 2. What "original mode" implements
 
-`OriginalSiteScreen` (Compose + `androidx.webkit`) renders the site full screen:
+`OriginalSiteScreen` (Compose + `androidx.webkit`) keeps the site's player in a video-only
+viewport inside the native CRT player stage:
 
 | Requirement | Implementation |
 | --- | --- |
-| Fullscreen website, no browser UI | `WebView` fills the window; no address bar, tabs or navigation controls are created |
+| Native CRT layout | Compose draws the channel rail, guide, player frame and remote-style controls around the WebView |
+| Website video in player stage | A small DOM/CSS presentation change keeps the site's own TV picture and hides the surrounding website controls; the app sends channel selections to the site's existing station buttons |
 | JavaScript / DOM storage | `javaScriptEnabled`, `domStorageEnabled`, `databaseEnabled` |
 | Cookies and sessions | `CookieManager` accepts cookies and third-party cookies; WebView keeps its own profile across launches |
 | Hardware acceleration | `android:hardwareAccelerated="true"` on the application |
 | HTML5 video | Chromium's own `<video>` implementation; `mediaPlaybackRequiresUserGesture = false` so the site can start playback after power-on |
-| Fullscreen video | `WebChromeClient.onShowCustomView` / `onHideCustomView` add and remove the site's fullscreen view in the same container |
+| App fullscreen | Native controls hide the channel rail and toolbars while expanding the WebView player stage |
 | Audio | Played by WebView; TV volume/media keys are routed to the site's own volume buttons |
 | Keep awake | `FLAG_KEEP_SCREEN_ON` on the activity |
 | Navigation | Same-origin navigation is allowed; external links are blocked and logged (a TV has no browser to hand off to) |
 | Loading / errors | Progress card, then a specific failure card for 508 / 403 / 404 / offline, with Retry, Diagnostics and Native Player |
 | Service worker | `ServiceWorkerControllerCompat` installs a pass-through client so the site's range helper can register |
-| TV remote | Chromium D-pad focus traversal, plus a small injected focus outline so focus is visible from a sofa |
+| TV remote | Compose D-pad controls tune the site's existing station buttons; channel labels are read from those visible buttons |
+| Phone remote | The app's QR/PIN WebSocket remote remains active and sends station/channel commands through the same site controls |
 | App menu | BACK opens a native menu: reload, diagnostics, settings, switch to native player, close |
 
 The app **never** intercepts, rewrites, extracts or replays a media request. There is no
@@ -84,14 +87,14 @@ No cookies, tokens, headers or query strings are read or displayed.
 
 | Mode | What runs | Where |
 | --- | --- | --- |
-| **Original Zaman TV** (default, primary) | The real website in a dedicated WebView | Settings → Viewing mode |
+| **Original Zaman TV** (default, primary) | Native CRT interface with the real website player in its screen | Settings → Viewing mode |
 | **Native player** | Existing Media3/ExoPlayer + channel catalogue | Settings → Viewing mode |
 
-Original mode is the default for new installs and is stored in DataStore. The native mode is
-untouched: channel rail, guide, favourites, sleeping timer, catalogue URL, QR/PIN pairing and
-the WebSocket protocol all still work. The phone remote's D-pad, channel, volume, play/pause,
-power and fullscreen actions are translated onto the site's own buttons while original mode
-is active; the site's own QR/phone pairing remains the pairing system in that mode.
+Original mode is the default for new installs and is stored in DataStore. Its channel strip
+contains the four website stations rather than the native demo feeds. The app's guide,
+favourites, sleep timer, QR/PIN pairing and WebSocket protocol remain available. Channel,
+volume, play/pause and power controls operate the website's own buttons; the site keeps
+ownership of playback, session state and media requests.
 
 ---
 
@@ -101,10 +104,11 @@ is active; the site's own QR/phone pairing remains the pairing system in that mo
 
 * The page is reachable and returns its authorized player document (`200`).
 * The document uses session cookies, DOM storage, same-origin media and its own service worker.
-* The control IDs the app clicks exist in the served page:
+* The control IDs used by the app exist in the served page:
   `tv-btn-power`, `tv-btn-ch-up`, `tv-btn-ch-down`, `tv-btn-vol-up`, `tv-btn-vol-down`,
-  `btn-play-toggle`, `tv-btn-fullscreen`, `tv-btn-tv-mode`, `tv-auth-pair`,
-  `btn-spacetoon`, `btn-mbc3`, `btn-arteenz`, `btn-spacepower`.
+  `btn-play-toggle`, `btn-spacetoon`, `btn-mbc3`, `btn-arteenz`, `btn-spacepower`.
+* The page exposes `.scene-row`, `.tv-stage` and its `data-tv-view="video"` layout used to
+  fit the website-owned picture inside the native player stage.
 * The site's QR pairing is a server-hosted remote room with a rotating code.
 * Both APKs compile; `:shared` protocol tests pass; APKs are signed and inspected.
 
@@ -112,7 +116,7 @@ is active; the site's own QR/phone pairing remains the pairing system in that mo
 
 * Whether this TV's WebView decoder plays the site's exact clip codecs.
 * Actual playback, channel switching, audio, fullscreen and D-pad traversal on a TV.
-* The site's own QR pairing with a real phone while the site runs in the WebView.
+* QR/PIN pairing with a real phone while the hybrid player is active.
 * The site's behaviour when its host returns 508 (the app has a card for it, but it was not
   seen on a TV).
 

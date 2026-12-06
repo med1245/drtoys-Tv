@@ -50,6 +50,7 @@ data class TvUiState(
     val showSiteMenu: Boolean = false,
     val showSiteDiagnostics: Boolean = false,
     val powerOn: Boolean = true,
+    val sitePlaying: Boolean = true,
     val fullscreen: Boolean = false,
     val volume: Float = 0.7f,
     val muted: Boolean = false,
@@ -123,7 +124,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
 
             val loaded = repository.load()
             _channels.value = loaded
-            hub.setChannels(loaded.map(::toInfo))
+            hub.setChannels(channelsForMode(loaded, savedMode).map(::toInfo))
 
             // Restore the last channel so the TV comes back where it was left.
             val lastId = prefs.lastChannelId.first()
@@ -141,6 +142,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
             observePreferences()
             observePlayer()
             observeCommands()
+            observeSiteState()
             publishLoop()
         }
     }
@@ -170,18 +172,28 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun observeSiteState() {
+        viewModelScope.launch {
+            site.activeStationId.collect { id ->
+                if (siteActive && id != null) {
+                    _channels.value.firstOrNull { it.id == id }?.let { _current.value = it }
+                }
+            }
+        }
+    }
+
     private fun publishLoop() {
         viewModelScope.launch {
             combine(engine.state, _ui, _current) { player, ui, channel ->
                 if (ui.viewMode == TvMode.ORIGINAL) {
                     // The site is the source of truth; report a healthy, live television.
                     TvSnapshot(
-                        powerOn = true,
-                        channelId = null,
-                        channelName = "Zaman TV · original site",
+                        powerOn = ui.powerOn,
+                        channelId = channel?.id,
+                        channelName = channel?.name ?: "Zaman TV · original site",
                         volume = ui.volume,
                         muted = ui.muted,
-                        playing = true,
+                        playing = ui.powerOn && ui.sitePlaying,
                         fullscreen = ui.fullscreen,
                         error = null
                     )
@@ -229,19 +241,13 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun tuneOriginalSite(channelId: String) {
         val channel = _channels.value.firstOrNull { it.id == channelId } ?: return
-        val control = when (channel.id) {
-            "spacetoon" -> SiteControl.STATION_SPACETOON
-            "mbc3" -> SiteControl.STATION_MBC3
-            "arteenz" -> SiteControl.STATION_ARTEENZ
-            "spacepower" -> SiteControl.STATION_SPACEPOWER
-            else -> null
-        }
-        if (control == null) {
+        if (channel.id !in WEBSITE_STATION_IDS) {
             showMessage("The original website does not carry ${channel.name}.")
             return
         }
         _current.value = channel
-        site.click(control)
+        _ui.update { it.copy(powerOn = true, sitePlaying = true) }
+        site.selectStation(channel.id)
         viewModelScope.launch {
             prefs.setLastChannel(channel.id)
             prefs.pushRecent(channel.id)
@@ -263,6 +269,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     fun togglePlayPause() {
         if (siteActive) {
             site.click(SiteControl.PLAY_PAUSE)
+            _ui.update { it.copy(sitePlaying = !it.sitePlaying) }
             return
         }
         if (!_ui.value.powerOn) {
@@ -296,6 +303,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     fun adjustVolume(delta: Float) {
         if (siteActive) {
             site.click(if (delta >= 0f) SiteControl.VOLUME_UP else SiteControl.VOLUME_DOWN)
+            _ui.update { it.copy(volume = (it.volume + delta).coerceIn(0f, 1f)) }
             return
         }
         val volume = (_ui.value.volume + delta).coerceIn(0f, 1f)
@@ -309,7 +317,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleFullscreen() {
         if (siteActive) {
-            site.click(SiteControl.FULLSCREEN)
+            _ui.update { it.copy(fullscreen = !it.fullscreen) }
             return
         }
         _ui.update { it.copy(fullscreen = !it.fullscreen) }
@@ -318,6 +326,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     fun togglePower() {
         if (siteActive) {
             site.click(SiteControl.POWER)
+            _ui.update { it.copy(powerOn = !it.powerOn) }
             return
         }
         val powerOn = !_ui.value.powerOn
@@ -334,12 +343,16 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
 
     fun back(): Boolean {
         if (siteActive) {
-            // Settings is a native overlay; close it before the site handles BACK.
-            if (_ui.value.screen != TvScreen.PLAYER) {
-                _ui.update { it.copy(screen = TvScreen.PLAYER) }
-                return true
+            when {
+                _ui.value.showPairing -> _ui.update { it.copy(showPairing = false) }
+                _ui.value.showSiteDiagnostics -> _ui.update { it.copy(showSiteDiagnostics = false) }
+                _ui.value.showSiteMenu -> _ui.update { it.copy(showSiteMenu = false) }
+                _ui.value.screen != TvScreen.PLAYER -> _ui.update { it.copy(screen = TvScreen.PLAYER) }
+                _ui.value.fullscreen -> _ui.update { it.copy(fullscreen = false) }
+                site.canGoBack() -> return site.goBack()
+                else -> _ui.update { it.copy(showSiteMenu = true) }
             }
-            return false
+            return true
         }
         var handled = true
         _ui.update {
@@ -361,19 +374,11 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun showPairing(show: Boolean = true) {
-        if (siteActive && show) {
-            site.click(SiteControl.PAIR_PHONE)
-            return
-        }
         if (show) hub.refreshAddress()
         _ui.update { it.copy(showPairing = show) }
     }
 
     fun rotatePin() {
-        if (siteActive) {
-            showMessage("Pairing in original mode is the website's own QR / code.")
-            return
-        }
         hub.rotatePin()
     }
 
@@ -393,8 +398,10 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         viewModelScope.launch { prefs.setViewMode(mode.wire) }
+        hub.setChannels(channelsForMode(_channels.value, mode).map(::toInfo))
         when (mode) {
             TvMode.ORIGINAL -> {
+                _ui.update { it.copy(powerOn = true, sitePlaying = true) }
                 engine.pause()
                 showMessage("Original Zaman TV website mode")
             }
@@ -454,7 +461,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
             val result = repository.refreshCatalog(url.trim())
             val reloaded = repository.load()
             _channels.value = reloaded
-            hub.setChannels(reloaded.map(::toInfo))
+            hub.setChannels(channelsForMode(reloaded, _ui.value.viewMode).map(::toInfo))
             result.fold(
                 onSuccess = { count -> showMessage(if (count == 0) "Using bundled channels" else "Loaded $count channels from your catalogue") },
                 onFailure = { error -> showMessage("Catalogue rejected: ${error.message ?: "unreadable"}") }
@@ -463,17 +470,13 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
             _current.value?.let { active ->
                 reloaded.firstOrNull { it.id == active.id }?.let { fresh ->
                     _current.value = fresh
-                    engine.play(fresh, _ui.value.volume, _ui.value.muted)
+                    if (!siteActive) engine.play(fresh, _ui.value.volume, _ui.value.muted)
                 }
             }
         }
     }
 
     fun unpairAll() {
-        if (siteActive) {
-            showMessage("Pairing in original mode is the website's own QR / code.")
-            return
-        }
         hub.unpairAll()
         showMessage("All phones unpaired. A new PIN was issued.")
     }
@@ -529,6 +532,18 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
         accent = channel.accent,
         available = channel.isAvailable
     )
+
+    private fun channelsForMode(channels: List<Channel>, mode: TvMode): List<Channel> =
+        if (mode == TvMode.ORIGINAL) {
+            channels.filter { it.id in WEBSITE_STATION_IDS }
+                .map { it.copy(siteOwnedPlayback = true) }
+        } else {
+            channels
+        }
+
+    private companion object {
+        val WEBSITE_STATION_IDS = setOf("spacetoon", "spacepower", "arteenz", "mbc3")
+    }
 
     override fun onCleared() {
         engine.release()

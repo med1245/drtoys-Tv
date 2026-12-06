@@ -31,9 +31,10 @@ data class Channel(
     val streamUri: String?,
     val playback: PlaybackType,
     val demo: Boolean,
-    val order: Int
+    val order: Int,
+    val siteOwnedPlayback: Boolean = false
 ) {
-    val isAvailable: Boolean get() = !streamUri.isNullOrBlank()
+    val isAvailable: Boolean get() = siteOwnedPlayback || !streamUri.isNullOrBlank()
 
     companion object {
         fun listFromJson(root: JSONObject?): List<Channel> {

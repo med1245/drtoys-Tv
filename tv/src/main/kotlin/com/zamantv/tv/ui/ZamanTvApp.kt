@@ -92,6 +92,9 @@ fun ZamanTvApp(viewModel: TvViewModel) {
         OriginalSiteShell(
             viewModel = viewModel,
             ui = ui,
+            channels = channels,
+            current = current,
+            pin = pin,
             pairedDevices = pairedDevices,
             connectedPhones = connectedPhones,
             lanAddress = lanAddress,
@@ -252,21 +255,104 @@ fun ZamanTvApp(viewModel: TvViewModel) {
 private fun OriginalSiteShell(
     viewModel: TvViewModel,
     ui: TvUiState,
+    channels: List<Channel>,
+    current: Channel?,
+    pin: String,
     pairedDevices: List<String>,
     connectedPhones: Int,
     lanAddress: String?,
     serverRunning: Boolean
 ) {
+    val stationNames by viewModel.site.stationNames.collectAsStateWithLifecycle()
+    val siteChannels = remember(channels, stationNames) {
+        channels
+            .filter { it.id in SITE_CHANNEL_IDS }
+            .map { channel ->
+                channel.copy(
+                    name = stationNames[channel.id] ?: channel.name,
+                    siteOwnedPlayback = true
+                )
+            }
+    }
+    val chromeVisible = ui.screen == TvScreen.PLAYER &&
+        !ui.fullscreen && !ui.showPairing && !ui.editingCatalog &&
+        !ui.showSiteMenu && !ui.showSiteDiagnostics
+    val isFavorite = current?.let { ui.favorites.contains(it.id) } == true
+
     Box(Modifier.fillMaxSize().background(Ink)) {
-        OriginalSiteScreen(
-            controller = viewModel.site,
-            showMenu = ui.showSiteMenu,
-            showDiagnostics = ui.showSiteDiagnostics,
-            onMenu = viewModel::showSiteMenu,
-            onShowDiagnostics = viewModel::showSiteDiagnostics,
-            onOpenSettings = { viewModel.openScreen(TvScreen.SETTINGS) },
-            onSwitchToNative = { viewModel.setViewMode(TvMode.NATIVE) }
-        )
+        RoomBackdrop()
+
+        Column(Modifier.fillMaxSize()) {
+            if (chromeVisible) {
+                TopBar(
+                    deviceName = "ZAMAN TV",
+                    connectedPhones = connectedPhones,
+                    sleepLabel = if (ui.sleepMinutes > 0) {
+                        "${ui.sleepRemainingSec / 60}:${(ui.sleepRemainingSec % 60).toString().padStart(2, '0')}"
+                    } else null,
+                    onPair = { viewModel.showPairing(true) },
+                    onGuide = { viewModel.openScreen(TvScreen.GUIDE) },
+                    onSettings = { viewModel.openScreen(TvScreen.SETTINGS) }
+                )
+            }
+
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                if (chromeVisible) {
+                    ChannelRail(
+                        channels = siteChannels,
+                        currentId = current?.id,
+                        favorites = ui.favorites,
+                        modifier = Modifier.width(330.dp).fillMaxHeight(),
+                        onSelect = viewModel::tune
+                    )
+                }
+                OriginalSiteScreen(
+                    controller = viewModel.site,
+                    showMenu = ui.showSiteMenu,
+                    showDiagnostics = ui.showSiteDiagnostics,
+                    onMenu = viewModel::showSiteMenu,
+                    onShowDiagnostics = viewModel::showSiteDiagnostics,
+                    onOpenSettings = { viewModel.openScreen(TvScreen.SETTINGS) },
+                    onSwitchToNative = { viewModel.setViewMode(TvMode.NATIVE) },
+                    crtEffects = ui.crtEffects,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+            }
+
+            if (chromeVisible) {
+                ControlBar(
+                    ui = ui,
+                    playing = ui.sitePlaying,
+                    onPrevious = viewModel::previousChannel,
+                    onPlayPause = viewModel::togglePlayPause,
+                    onNext = viewModel::nextChannel,
+                    onVolumeDown = { viewModel.adjustVolume(-0.05f) },
+                    onVolumeUp = { viewModel.adjustVolume(0.05f) },
+                    onMute = viewModel::toggleMute,
+                    onFullscreen = viewModel::toggleFullscreen,
+                    onGuide = { viewModel.openScreen(TvScreen.GUIDE) },
+                    onSettings = { viewModel.openScreen(TvScreen.SETTINGS) },
+                    onFavorite = { current?.let { viewModel.toggleFavorite(it.id) } },
+                    isFavorite = isFavorite
+                )
+            }
+        }
+
+        if (ui.fullscreen) {
+            FocusButton(
+                onClick = viewModel::toggleFullscreen,
+                modifier = Modifier.align(Alignment.TopEnd).padding(24.dp),
+                accent = Amber
+            ) {
+                Text(
+                    "EXIT FULL SCREEN",
+                    color = Cream,
+                    fontSize = 10.sp,
+                    letterSpacing = 2.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                )
+            }
+        }
 
         if (ui.screen == TvScreen.SETTINGS) {
             SettingsScreen(
@@ -293,6 +379,35 @@ private fun OriginalSiteShell(
             )
         }
 
+        if (ui.screen == TvScreen.GUIDE) {
+            GuideScreen(
+                channels = siteChannels,
+                currentId = current?.id,
+                favorites = ui.favorites,
+                recents = ui.recents,
+                onSelect = { id ->
+                    viewModel.tune(id)
+                    viewModel.openScreen(TvScreen.PLAYER)
+                },
+                onClose = { viewModel.openScreen(TvScreen.PLAYER) }
+            )
+        }
+
+        if (ui.showPairing) {
+            PairOverlay(
+                deviceName = "Zaman TV",
+                pin = pin,
+                lanAddress = lanAddress,
+                port = viewModel.controlPort,
+                pairedDevices = pairedDevices,
+                connectedPhones = connectedPhones,
+                serverRunning = serverRunning,
+                onRotatePin = viewModel::rotatePin,
+                onUnpairAll = viewModel::unpairAll,
+                onClose = { viewModel.showPairing(false) }
+            )
+        }
+
         if (!ui.booted) {
             BootOverlay()
         }
@@ -302,6 +417,8 @@ private fun OriginalSiteShell(
         }
     }
 }
+
+private val SITE_CHANNEL_IDS = setOf("spacetoon", "spacepower", "arteenz", "mbc3")
 
 @Composable
 private fun TopBar(

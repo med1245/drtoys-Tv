@@ -3,12 +3,12 @@
 Research was done against the live page and its scripts on 6 December 2026.
 The goal was to reproduce the *experience* with native code — not to copy the site's assets.
 
-> **Update (v1.2.0).** The project now also ships an **Original Website mode** that loads the
-> real page in a dedicated fullscreen WebView, because the user wants the site's own content.
+> **Update (hybrid website mode).** The project loads the real page in a WebView for its
+> player and fits the site's video-only TV view into the app's native CRT screen.
 > See [`ORIGINAL_SITE_MODE.md`](ORIGINAL_SITE_MODE.md) for the current findings: the page is
 > served with `LOCAL_MEDIA_MODE = true`, same-origin clip files, a session cookie that
-> authorizes the browser, and a server-hosted QR phone remote. The native mode described
-> below is still present and is now the secondary mode.
+> authorizes the browser, and a server-hosted QR phone remote. The app keeps its own native
+> guide and QR/PIN phone remote; the independent Media3 mode remains available in settings.
 
 ## What the reference site actually offers
 

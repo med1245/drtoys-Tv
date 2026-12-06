@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.json.JSONArray
 import org.json.JSONTokener
 
 /** Canonical address of the original Zaman TV website. Its own session is created by the site. */
@@ -28,13 +29,6 @@ enum class SiteControl(val elementId: String) {
     VOLUME_UP("tv-btn-vol-up"),
     VOLUME_DOWN("tv-btn-vol-down"),
     PLAY_PAUSE("btn-play-toggle"),
-    FULLSCREEN("tv-btn-fullscreen"),
-    TV_MODE("tv-btn-tv-mode"),
-    PAIR_PHONE("tv-auth-pair"),
-    STATION_SPACETOON("btn-spacetoon"),
-    STATION_MBC3("btn-mbc3"),
-    STATION_ARTEENZ("btn-arteenz"),
-    STATION_SPACEPOWER("btn-spacepower"),
 }
 
 data class SiteLogEntry(val timeMs: Long, val tag: String, val text: String)
@@ -42,9 +36,8 @@ data class SiteLogEntry(val timeMs: Long, val tag: String, val text: String)
 /**
  * Owner of the site's WebView plus the diagnostic trail.
  *
- * Deliberately thin: it only clicks the site's own buttons, injects a focus outline so
- * D-pad focus is visible from a sofa, and reports what the page says. It never reads or
- * rewrites media requests, cookies or tokens.
+ * It clicks the site's own controls and adapts its video viewport to the native player.
+ * It never reads or rewrites media requests, cookies or tokens.
  */
 class OriginalSiteController {
 
@@ -56,6 +49,12 @@ class OriginalSiteController {
 
     private val _probe = MutableStateFlow<String?>(null)
     val probe: StateFlow<String?> = _probe.asStateFlow()
+
+    private val _stationNames = MutableStateFlow<Map<String, String>>(emptyMap())
+    val stationNames: StateFlow<Map<String, String>> = _stationNames.asStateFlow()
+
+    private val _activeStationId = MutableStateFlow<String?>(null)
+    val activeStationId: StateFlow<String?> = _activeStationId.asStateFlow()
 
     fun attach(view: WebView) {
         webView = view
@@ -72,15 +71,26 @@ class OriginalSiteController {
         ) { result ->
             if (result == "missing") {
                 record("control", "Site control ${control.elementId} is not on this page (site version changed?)")
+            } else if (control == SiteControl.CHANNEL_UP || control == SiteControl.CHANNEL_DOWN) {
+                main.postDelayed({ refreshStations() }, 500)
             }
         }
     }
 
-    /** Closes the site's own dialogs/fullscreen; the site already listens for Escape. */
-    fun pressEscape() {
+    /** Selects a station using its existing website button, without reading its media source. */
+    fun selectStation(id: String) {
+        if (!id.matches(STATION_ID)) return
         evaluate(
-            "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));'ok'"
-        ) {}
+            "(function(){var el=document.getElementById('btn-$id');" +
+                "if(!el||!/^channel|قناة/i.test((el.getAttribute('aria-label')||'').trim()))" +
+                "{return 'missing';}el.click();return 'clicked';})()"
+        ) { result ->
+            if (result == "missing") {
+                record("control", "Website station btn-$id is not available.")
+            } else {
+                main.postDelayed({ refreshStations() }, 350)
+            }
+        }
     }
 
     fun reload() {
@@ -91,14 +101,39 @@ class OriginalSiteController {
 
     fun goBack(): Boolean = webView?.let { if (it.canGoBack()) { it.goBack(); true } else false } ?: false
 
-    fun injectTvFocusStyles() {
-        evaluate(
-            "(function(){try{var id='zaman-android-tv-focus';" +
-                "var old=document.getElementById(id);if(old){old.remove();}" +
-                "var s=document.createElement('style');s.id=id;" +
-                "s.textContent=':focus{outline:3px solid #f5b942 !important;outline-offset:3px !important}';" +
-                "document.head.appendChild(s);return 'ok';}catch(e){return 'err:'+e.message;}})()"
-        ) {}
+    /**
+     * Lets the website keep its own video/session while presenting only its TV picture
+     * inside the app's native player stage.
+     */
+    fun injectEmbeddedTvPresentation() {
+        evaluate(EMBEDDED_TV_JS) { result ->
+            if (result != "ok") {
+                record("presentation", "Could not find the website TV picture to embed.")
+            }
+        }
+    }
+
+    /** Reads only visible station labels from the site's own channel buttons. */
+    fun refreshStations() {
+        evaluate(STATIONS_JS) { raw ->
+            val stations = runCatching {
+                val result = JSONTokener(raw.orEmpty()).nextValue() as? org.json.JSONObject
+                    ?: return@runCatching emptyMap()
+                val array = result.optJSONArray("stations") ?: JSONArray()
+                val active = result.optString("active")
+                    .takeIf { it.matches(STATION_ID) }
+                if (active != null) _activeStationId.value = active
+                buildMap {
+                    for (index in 0 until array.length()) {
+                        val station = array.optJSONObject(index) ?: continue
+                        val id = station.optString("id")
+                        val name = station.optString("name").trim()
+                        if (id.matches(STATION_ID) && name.isNotBlank()) put(id, name)
+                    }
+                }
+            }.getOrDefault(emptyMap())
+            if (stations.isNotEmpty()) _stationNames.value = stations
+        }
     }
 
     /**
@@ -146,6 +181,78 @@ class OriginalSiteController {
         const val MAX_ENTRY_CHARS = 400
 
         val WHITESPACE = Regex("\\s+")
+        val STATION_ID = Regex("[a-z0-9-]{1,40}")
+
+        const val EMBEDDED_TV_JS = """
+            (function(){try{
+              var stage=document.querySelector('.tv-stage');
+              var row=document.querySelector('.scene-row');
+              var main=stage&&stage.closest('main');
+              if(!stage||!row||!main)return 'missing';
+              var id='zaman-embedded-tv';
+              var style=document.getElementById(id)||document.createElement('style');
+              style.id=id;
+              style.textContent=
+                'html,body{width:100%!important;height:100%!important;min-height:0!important;'+
+                  'margin:0!important;padding:0!important;overflow:hidden!important;background:#000!important}'+
+                'main{position:fixed!important;inset:0!important;display:block!important;'+
+                  'width:100%!important;height:100%!important;max-width:none!important;'+
+                  'margin:0!important;padding:0!important}'+
+                '.scene-row{position:fixed!important;inset:0!important;display:block!important;'+
+                  'width:100%!important;height:100%!important;max-width:none!important;'+
+                  'margin:0!important;padding:0!important;perspective:none!important;transform:none!important}'+
+                '.left-game-stage,.remote-stage{display:none!important}'+
+                'main .scene-row .tv-stage[data-tv-view="video"]{position:fixed!important;'+
+                  'inset:0!important;width:100%!important;height:100%!important;max-width:none!important;'+
+                  'margin:0!important;padding:0!important;transform:none!important}'+
+                '#tv-viewport-exit{display:none!important}';
+              document.head.appendChild(style);
+              document.documentElement.style.setProperty('overflow','hidden','important');
+              document.body.classList.add('tv-viewport-mode','tv-mode-active');
+              stage.dataset.tvView='video';
+              var node=stage;
+              while(node&&node!==document.body){
+                var parent=node.parentElement;
+                if(!parent)break;
+                Array.prototype.forEach.call(parent.children,function(sibling){
+                  if(sibling!==node)sibling.style.setProperty('display','none','important');
+                });
+                node=parent;
+              }
+              main.style.setProperty('display','block','important');
+              row.style.setProperty('display','block','important');
+              stage.style.setProperty('display','block','important');
+              window.setTimeout(function(){
+                if(stage.classList.contains('is-powered-off')){
+                  var power=document.getElementById('tv-btn-power');
+                  if(power)power.click();
+                }
+              },250);
+              return 'ok';
+            }catch(e){return 'error:'+e.message;}})()
+        """
+
+        const val STATIONS_JS = """
+            (function(){try{
+              return JSON.stringify({
+                active:(function(){
+                  var video=document.querySelector('.tv-stage .crt-screen-shell video:not(.hidden)');
+                  var match=video&&/^ch-(.+)-[ab]$/.exec(video.id);
+                  return match?match[1]:(document.documentElement.dataset.theme||'');
+                })(),
+                stations:[].slice.call(document.querySelectorAll('button[id^="btn-"]'))
+                  .filter(function(button){
+                    return /^channel|قناة/i.test((button.getAttribute('aria-label')||'').trim());
+                  }).map(function(button){
+                    var image=button.querySelector('img');
+                    return {
+                      id:button.id.slice(4),
+                      name:(image&&image.alt||button.title||button.getAttribute('aria-label')||'').trim()
+                    };
+                  })
+              });
+            }catch(e){return '[]';}})()
+        """
 
         const val PROBE_JS = """
             (function(){try{
