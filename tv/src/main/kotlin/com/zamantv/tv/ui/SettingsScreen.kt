@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zamantv.tv.TvMode
 import com.zamantv.tv.TvUiState
 import com.zamantv.tv.ui.theme.Amber
 import com.zamantv.tv.ui.theme.Cream
@@ -64,6 +65,9 @@ fun SettingsScreen(
     onApplyCatalog: (String) -> Unit,
     onUnpairAll: () -> Unit,
     onRotatePin: () -> Unit,
+    viewMode: TvMode = TvMode.ORIGINAL,
+    onSetViewMode: (TvMode) -> Unit = {},
+    onOpenSiteDiagnostics: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val closeFocus = remember { FocusRequester() }
@@ -103,7 +107,7 @@ fun SettingsScreen(
                         fontWeight = FontWeight.Black
                     )
                     Text(
-                        "PICTURE · TIMERS · AUTHORIZED SOURCES · PHONES",
+                        "PICTURE · VIEWING MODE · TIMERS · PHONES",
                         color = Amber,
                         fontSize = 10.sp,
                         letterSpacing = 2.sp
@@ -119,6 +123,23 @@ fun SettingsScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                SectionTitle("VIEWING MODE")
+                SettingRow(
+                    title = "Original Zaman TV website (primary)",
+                    value = if (viewMode == TvMode.ORIGINAL) "ACTIVE" else "SWITCH",
+                    onClick = { onSetViewMode(TvMode.ORIGINAL) }
+                )
+                SettingRow(
+                    title = "Native player (Media3)",
+                    value = if (viewMode == TvMode.NATIVE) "ACTIVE" else "SWITCH",
+                    onClick = { onSetViewMode(TvMode.NATIVE) }
+                )
+                SettingRow(
+                    title = "Original site diagnostics",
+                    value = "OPEN",
+                    onClick = onOpenSiteDiagnostics
+                )
+
                 SectionTitle("PICTURE")
                 SettingRow(
                     title = "CRT scanlines & vignette",

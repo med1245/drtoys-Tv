@@ -1,8 +1,14 @@
 # Phase 1 — Reference study: drtoysjo.com/zamantv
 
 Research was done against the live page and its scripts on 6 December 2026.
-The goal was to reproduce the *experience* with native code — not to copy the site,
-and not to wrap it in a WebView.
+The goal was to reproduce the *experience* with native code — not to copy the site's assets.
+
+> **Update (v1.2.0).** The project now also ships an **Original Website mode** that loads the
+> real page in a dedicated fullscreen WebView, because the user wants the site's own content.
+> See [`ORIGINAL_SITE_MODE.md`](ORIGINAL_SITE_MODE.md) for the current findings: the page is
+> served with `LOCAL_MEDIA_MODE = true`, same-origin clip files, a session cookie that
+> authorizes the browser, and a server-hosted QR phone remote. The native mode described
+> below is still present and is now the secondary mode.
 
 ## What the reference site actually offers
 
@@ -50,6 +56,26 @@ and not to wrap it in a WebView.
 |TV mode|Full-screen player mode with a discreet exit control|
 |Clock/status readout|Live clock, ON AIR badge, volume and sleep readouts|
 |Guide page|Programme guide grouped by category, D-pad navigable|
+
+## Addendum — what changed in the diagnosis (6 Dec 2026)
+
+Re-reading the live page (HTTP 200) showed more than the first pass did:
+
+* The document arrives already authorized for the browser (`tv-auth-ok`) via a
+  `Secure; HttpOnly; SameSite=Strict` session cookie — there is no login wall for playback.
+* The player inline script sets `LOCAL_MEDIA_MODE = true`, so clips are requested as
+  same-origin files from `./<channel folder>/` described by `./data/local-<channel>.json`,
+  rather than from a protected Cloudflare playlist proxy.
+* Eight `<video>` decks (A/B per station) are used for gapless switching; a service worker
+  (`live-worker.js`) preserves byte-range requests through `media.php`.
+* The QR phone remote is a **server-side remote room** with a rotating code; the phone page
+  posts commands with the TV page's CSRF token. It is independent of this app's WebSocket
+  protocol.
+* The host enforces a resource cap (`508 Resource Limit Is Reached`, `Retry-After: 14400`)
+  under load; that is a hosting limit, not an access control.
+
+This is why the app's primary mode now loads the site itself, while keeping the native
+Media3 mode for authorized independent streams.
 
 ## Preserved behaviours
 

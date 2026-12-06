@@ -9,12 +9,51 @@
 | `:remote:assembleDebug` | **passes** → `dist/ZamanRemote.apk` (package `com.zamantv.remote`, minSdk 26) |
 | APK metadata | `aapt dump badging` confirms package ids, permissions, SDK levels |
 | Media3 stream reachability | The two demo streams were checked over HTTPS (HTTP 200, correct MIME types) from this network |
+| Original site reachability | `https://drtoysjo.com/zamantv/` returned HTTP 200 with its authorized player document; session cookie, CSP, eight `<video>` decks, `LOCAL_MEDIA_MODE`, service worker and QR-remote code were inspected from the served page |
+| Site control IDs | Every element id used by original mode was confirmed present in the served HTML |
 
 Not verified here, and why: this VM has **no `/dev/kvm`**, so an Android TV emulator
 would run in pure software and cannot be considered a meaningful runtime test. No
 television or phone was attached (`adb devices` empty). Therefore **UI appearance,
 remote D-pad focus, pairing, playback and reconnection were not executed on a
 device** — they are implemented and compiled, not observed.
+
+## Original website mode (v1.2.0) — run this first
+
+This is the primary mode and the one no build machine could exercise. Perform it on the TV
+before the native-mode checks below. Keep the remote handy; **BACK** opens the app menu.
+
+1. **Load** — launch the app. It should open `https://drtoysjo.com/zamantv/` full screen
+   (loading card with progress, then the site's living room). Expect no address bar.
+2. **Assets and JavaScript** — the room, logos, fonts and the Sony handset should render. If
+   the page is a blank frame, open **BACK → SITE DIAGNOSTICS** and read the `console` / `http`
+   lines: a JavaScript error or a failed asset is listed there.
+3. **Player initializes** — press OK on the site's power button (or on the television). The
+   site's OSD should light up. Then press **BACK → SITE DIAGNOSTICS → CHECK PLAYBACK**: the
+   probe prints each `<video>` element's `readyState`, `networkState`, `currentSrc` tail and
+   error code. `readyState 4`, `error 0` on the active deck is a healthy player.
+4. **Actual playback** — a channel should play with sound. If the probe shows `error 4`
+   (SRC_NOT_SUPPORTED), report the clip extension/codec; WebView cannot play HLS.
+5. **Channel switching** — press the site's station keys (or CH +/− on the remote) through
+   all four stations. The picture must change; note any station that stays on a test card.
+6. **Audio** — VOL +/− on the TV remote is routed to the site's volume keys. Confirm the
+   site's volume meter moves and sound changes; no double volume jumps.
+7. **Fullscreen** — press the site's fullscreen button. Video should fill the screen and BACK
+   should leave it (the app calls the site's own `exitFullscreen`).
+8. **D-pad navigation** — arrows must move a visible amber focus outline between the site's
+   buttons; OK activates the focused control. If focus is invisible, say so — the outline is
+   injected but the site's own CSS may override it.
+9. **QR phone pairing (the site's own)** — press the site's phone-remote button. Its QR code
+   and code should appear. Scan it with a phone browser: the site's own remote page should
+   load and control the TV **without** using Zaman Remote. This is separate from our app.
+10. **Failure behaviour** — if the site answers 508, the TV must show "THE WEBSITE IS OVER ITS
+    HOSTING LIMIT" with RETRY and a diagnostics button, not a blank screen.
+11. **Mode switch** — BACK → SWITCH TO NATIVE PLAYER: the native CRT interface must appear
+    and work. Settings → Viewing mode switches back; the choice must survive a restart.
+
+Record, for the report: TV model, WebView version (Settings → About → WebView, or
+`adb shell dumpsys webviewupdate`), the CHECK PLAYBACK output, and whether audio/fullscreen
+worked. That is exactly the information needed to decide the next step if anything fails.
 
 ## Manual test plan (15 minutes, two real devices)
 
@@ -74,4 +113,4 @@ remote APK, both on the same Wi-Fi (no guest-network isolation).
 ```
 
 APKs land in `tv/build/outputs/apk/debug/` and `remote/build/outputs/apk/debug/`.
-The shipped APKs in `dist/` are debug-signed for sideloading (not Play Store builds).
+The shipped APKs in `dist/` are release-signed with the committed sideload key (not Play Store builds).

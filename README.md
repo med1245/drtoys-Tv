@@ -1,12 +1,15 @@
 # Zaman TV — native Android TV + phone remote
 
-A native recreation of the nostalgic **Zaman TV** living-room experience
-([reference](https://drtoysjo.com/zamantv/)): a CRT-styled television app for Android TV /
-Google TV / TV boxes, plus a separate premium smartphone remote that controls it over
-your own Wi-Fi.
+Two ways to watch **Zaman TV** on Android TV / Google TV / TV boxes:
 
-Not a WebView, not a mockup. Two real Android applications sharing one documented
-LAN protocol.
+1. **Original Zaman TV website mode (default)** — [drtoysjo.com/zamantv](https://drtoysjo.com/zamantv/)
+   itself, full screen in a dedicated WebView: the site's own player, channels, schedule and
+   QR phone pairing.
+2. **Native player mode** — a CRT-styled Media3/ExoPlayer app with its own channel catalogue,
+   channel rail, guide and settings.
+
+Plus a separate premium smartphone remote that controls the native mode over your own Wi-Fi
+(QR + 6-digit code, no IP address).
 
 | Artifact | Package | Min SDK | Purpose |
 | --- | --- | --- | --- |
@@ -73,12 +76,31 @@ forwarded. No account, no cloud, no internet required.
 
 ---
 
-## Content sources (read this)
+## Viewing modes (v1.2.0)
 
-The reference site streams its stations from **access-controlled media folders** — direct
-requests return 404 and playlists come from a protected proxy, so its own URLs cannot be
-reused. Instead each channel is pointed at the broadcaster's **own public HLS feed** where
-one exists:
+**Original Zaman TV (primary, default)** loads the real website in a dedicated fullscreen
+WebView. JavaScript, DOM storage, cookies and the site's session are preserved, video
+fullscreen is supported, and the website's own player, channel buttons and QR phone pairing
+are used as-is. There is no address bar or browser UI. Press **BACK** for the Zaman TV menu
+(reload, site diagnostics, settings, switch to native).
+
+The app does **not** intercept, rewrite or extract the site's media requests, and does not
+bypass any access control. If the website is down or its host answers HTTP 508, the TV shows
+that specific reason with **RETRY**, a **DIAGNOSTICS** log, and the native mode as fallback.
+
+**Native player** keeps everything from earlier releases: Media3 playback, channel strip,
+guide, favourites, sleep timer, catalogue URL and the QR/PIN WebSocket remote. Switch modes
+in **Settings → Viewing mode**, or through the in-site BACK menu. Full technical findings:
+[`docs/ORIGINAL_SITE_MODE.md`](docs/ORIGINAL_SITE_MODE.md).
+
+---
+
+## Content sources (native player mode)
+
+These notes apply to the **native player**. The original mode plays whatever the website
+itself serves, through the website's own session — the app does not reuse or extract the
+site's clip paths. The native mode therefore points each channel at the broadcaster's
+**own public HLS feed** where one exists:
 
 * **Spacetoon** — public Spacetoon MENA live feed (`spacetoongo.com` CDN). Plays out of the box.
 * **MBC3** — MBC's public MBC 3 live feed (Arabic audio) from MBC's CDN. Plays out of the box.
@@ -186,8 +208,20 @@ can also be started by hand from the **Actions** tab (*Build APKs* → *Run work
 * **No device testing was possible in the build environment** (no KVM, no TV/phone
   attached). The apps compile, both APKs pass `aapt` inspection, and the protocol/QR logic
   is unit-tested — but UI, D-pad focus, pairing, playback and reconnection have **not been
-  observed on hardware**. Use [`docs/TESTING.md`](docs/TESTING.md) as the 15-minute manual
-  acceptance pass.
+  observed on hardware**. The original-site mode was also not run on a TV; its page,
+  session, player markup and control IDs were verified over HTTP from this workspace. Use
+  [`docs/TESTING.md`](docs/TESTING.md) as the manual acceptance pass, and the in-app
+  **Original site diagnostics → CHECK PLAYBACK** to read the site's video state on your TV.
+* **Original mode needs the website to be up.** drtoysjo.com is on a shared host that
+  answers `508 Resource Limit Is Reached` under load, for every visitor; the app reports it
+  and retries, but cannot fix it. The site's content, scheduling and pairing remain the
+  site owner's.
+* **WebView codecs:** Android WebView plays progressive MP4/WebM with the TV's hardware
+  decoders; it has no native HLS. The site currently uses clip files (progressive), which is
+  the compatible path. If it moves to HLS without an in-page MSE player, use the native
+  mode / ExoPlayer instead.
+* Mute in original mode is the site's own volume buttons; the app does not fake a mute state
+  the website does not have.
 * Spacetoon and MBC3 depend on the broadcasters' public CDNs; if a feed is geo-blocked or
   removed the channel shows SIGNAL LOST + RETRY. SpacePower and ARTeeNZ need an authorized
   stream URL (see above).

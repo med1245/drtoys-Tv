@@ -29,6 +29,7 @@ class TvPrefs(private val context: Context) {
         val SLEEP_MINUTES = intPreferencesKey("sleep_minutes")
         val CATALOG_URL = stringPreferencesKey("catalog_url")
         val PAIR_TOKENS = stringSetPreferencesKey("pair_tokens")
+        val VIEW_MODE = stringPreferencesKey("view_mode")
     }
 
     val volume: Flow<Float> = context.tvDataStore.data.map { it[Keys.VOLUME] ?: 0.7f }
@@ -42,6 +43,7 @@ class TvPrefs(private val context: Context) {
     val bootAnimation: Flow<Boolean> = context.tvDataStore.data.map { it[Keys.BOOT] ?: true }
     val sleepMinutes: Flow<Int> = context.tvDataStore.data.map { it[Keys.SLEEP_MINUTES] ?: 0 }
     val catalogUrl: Flow<String> = context.tvDataStore.data.map { it[Keys.CATALOG_URL] ?: "" }
+    val viewMode: Flow<String> = context.tvDataStore.data.map { it[Keys.VIEW_MODE] ?: "original" }
 
     suspend fun setVolume(value: Float) = edit { it[Keys.VOLUME] = value.coerceIn(0f, 1f) }
     suspend fun setMuted(value: Boolean) = edit { it[Keys.MUTED] = value }
@@ -50,6 +52,7 @@ class TvPrefs(private val context: Context) {
     suspend fun setBootAnimation(value: Boolean) = edit { it[Keys.BOOT] = value }
     suspend fun setSleepMinutes(value: Int) = edit { it[Keys.SLEEP_MINUTES] = value.coerceAtLeast(0) }
     suspend fun setCatalogUrl(value: String) = edit { it[Keys.CATALOG_URL] = value.trim() }
+    suspend fun setViewMode(value: String) = edit { it[Keys.VIEW_MODE] = value.trim() }
 
     suspend fun toggleFavorite(id: String) = edit { prefs ->
         val current = prefs[Keys.FAVORITES]?.toMutableSet() ?: mutableSetOf()

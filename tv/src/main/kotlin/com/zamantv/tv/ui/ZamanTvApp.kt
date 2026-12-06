@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zamantv.tv.TvMode
 import com.zamantv.tv.TvScreen
 import com.zamantv.tv.TvUiState
 import com.zamantv.tv.TvViewModel
@@ -80,6 +81,23 @@ fun ZamanTvApp(viewModel: TvViewModel) {
         }
         delay(4_000)
         viewModel.markBooted()
+    }
+
+    if (!ui.modeResolved) {
+        Box(Modifier.fillMaxSize().background(Ink)) { BootOverlay() }
+        return
+    }
+
+    if (ui.viewMode == TvMode.ORIGINAL) {
+        OriginalSiteShell(
+            viewModel = viewModel,
+            ui = ui,
+            pairedDevices = pairedDevices,
+            connectedPhones = connectedPhones,
+            lanAddress = lanAddress,
+            serverRunning = serverRunning
+        )
+        return
     }
 
     val channelNumber = channels.indexOfFirst { it.id == current?.id }.let { if (it < 0) 1 else it + 1 }
@@ -193,7 +211,13 @@ fun ZamanTvApp(viewModel: TvViewModel) {
                 onEditCatalog = viewModel::editCatalog,
                 onApplyCatalog = viewModel::applyCatalogUrl,
                 onUnpairAll = viewModel::unpairAll,
-                onRotatePin = viewModel::rotatePin
+                onRotatePin = viewModel::rotatePin,
+                viewMode = ui.viewMode,
+                onSetViewMode = viewModel::setViewMode,
+                onOpenSiteDiagnostics = {
+                    viewModel.openScreen(TvScreen.PLAYER)
+                    viewModel.showSiteDiagnostics(true)
+                }
             )
 
             TvScreen.PLAYER -> Unit
@@ -220,6 +244,61 @@ fun ZamanTvApp(viewModel: TvViewModel) {
 
         ui.message?.let { message ->
             MessageStrip(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp))
+        }
+    }
+}
+
+@Composable
+private fun OriginalSiteShell(
+    viewModel: TvViewModel,
+    ui: TvUiState,
+    pairedDevices: List<String>,
+    connectedPhones: Int,
+    lanAddress: String?,
+    serverRunning: Boolean
+) {
+    Box(Modifier.fillMaxSize().background(Ink)) {
+        OriginalSiteScreen(
+            controller = viewModel.site,
+            showMenu = ui.showSiteMenu,
+            showDiagnostics = ui.showSiteDiagnostics,
+            onMenu = viewModel::showSiteMenu,
+            onShowDiagnostics = viewModel::showSiteDiagnostics,
+            onOpenSettings = { viewModel.openScreen(TvScreen.SETTINGS) },
+            onSwitchToNative = { viewModel.setViewMode(TvMode.NATIVE) }
+        )
+
+        if (ui.screen == TvScreen.SETTINGS) {
+            SettingsScreen(
+                ui = ui,
+                lanAddress = lanAddress,
+                port = viewModel.controlPort,
+                pairedDevices = pairedDevices,
+                connectedPhones = connectedPhones,
+                serverRunning = serverRunning,
+                onClose = { viewModel.openScreen(TvScreen.PLAYER) },
+                onToggleCrt = viewModel::setCrt,
+                onToggleBoot = viewModel::setBootAnimation,
+                onSleep = viewModel::setSleep,
+                onEditCatalog = viewModel::editCatalog,
+                onApplyCatalog = viewModel::applyCatalogUrl,
+                onUnpairAll = viewModel::unpairAll,
+                onRotatePin = viewModel::rotatePin,
+                viewMode = ui.viewMode,
+                onSetViewMode = viewModel::setViewMode,
+                onOpenSiteDiagnostics = {
+                    viewModel.openScreen(TvScreen.PLAYER)
+                    viewModel.showSiteDiagnostics(true)
+                }
+            )
+        }
+
+        if (!ui.booted) {
+            BootOverlay()
+        }
+
+        ui.message?.let { message ->
+            MessageStrip(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 90.dp))
         }
     }
 }
