@@ -1,6 +1,7 @@
 package com.zamantv.tv
 
 import android.app.Application
+import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zamantv.shared.ChannelInfo
@@ -99,7 +100,12 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            val savedMode = TvMode.fromWire(prefs.viewMode.first())
+            var savedMode = TvMode.fromWire(prefs.viewMode.first())
+            // Original mode is the default; a TV without an Android WebView package must
+            // fall back instead of crashing during the first frame.
+            if (savedMode == TvMode.ORIGINAL && !hasWebView(application)) {
+                savedMode = TvMode.NATIVE
+            }
             _ui.update {
                 it.copy(
                     viewMode = savedMode,
@@ -506,6 +512,14 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
             RemoteAction.SET_CHANNEL -> command.channelId?.let { tune(it) }
         }
     }
+
+    private fun hasWebView(context: Application): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            android.webkit.WebView.getCurrentWebViewPackage() != null
+        } else {
+            true
+        }
+    }.getOrDefault(true)
 
     private fun toInfo(channel: Channel) = ChannelInfo(
         id = channel.id,

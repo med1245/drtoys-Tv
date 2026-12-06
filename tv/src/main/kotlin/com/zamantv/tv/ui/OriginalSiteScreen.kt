@@ -101,7 +101,8 @@ fun OriginalSiteScreen(
     val host = remember { FrameLayout(context) }
     val fullscreen = remember { FullscreenHolder() }
 
-    val webView = remember {
+    val webView: WebView? = remember {
+        runCatching {
         val view = WebView(context)
         view.setBackgroundColor(android.graphics.Color.BLACK)
         view.overScrollMode = View.OVER_SCROLL_NEVER
@@ -254,6 +255,14 @@ fun OriginalSiteScreen(
         controller.attach(view)
         view.loadUrl(ORIGINAL_SITE_URL)
         view
+        }.onFailure {
+            controller.record("webview", "could not create a WebView: ${it.javaClass.simpleName}")
+        }.getOrNull()
+    }
+
+    if (webView == null) {
+        SiteUnavailable(onNative = onSwitchToNative)
+        return
     }
 
     LaunchedEffect(Unit) {
@@ -385,6 +394,50 @@ fun OriginalSiteScreen(
 }
 
 private data class SiteFailure(val code: Int, val reason: String, val httpStatus: Int?)
+
+/** Some AOSP TV boxes ship without an Android System WebView package. Never crash for that. */
+@Composable
+private fun SiteUnavailable(onNative: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xF2030406)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier
+                .width(760.dp)
+                .background(Panel)
+                .border(1.dp, SignalRed.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                .padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                "THIS TELEVISION HAS NO ANDROID WEBVIEW",
+                color = SignalRed,
+                fontSize = 15.sp,
+                letterSpacing = 2.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Original website mode needs the Android System WebView package. Install or update " +
+                    "\"Android System WebView\" from the Play Store on this device, then reopen the app. " +
+                    "The native player still works without it.",
+                color = Cream,
+                fontSize = 13.sp
+            )
+            FocusButton(onClick = onNative, accent = Amber) {
+                Text(
+                    "USE NATIVE PLAYER",
+                    color = Cream,
+                    fontSize = 11.sp,
+                    letterSpacing = 2.sp,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                )
+            }
+        }
+    }
+}
 
 private class FullscreenHolder {
     var view: View? = null
