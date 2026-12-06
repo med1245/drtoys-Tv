@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "network": "Zaman TV",
+  "channels": [
+    {
+      "id": "spacetoon",
+      "name": "Spacetoon",
+      "nameAr": "سبيستون",
+      "logoText": "ST",
+      "category": "Classic Cartoons",
+      "description": "Morning cartoons and theme songs.",
+      "accent": "#F2A03B",
+      "streamUri": "https://YOUR-AUTHORIZED-HOST/spacetoon/master.m3u8",
+      "playback": "hls",
+      "demo": false
+    },
+    {
+      "id": "my-own-archive",
+      "name": "Home Archive",
+      "nameAr": "أرشيف المنزل",
+      "logoText": "HA",
+      "category": "Personal",
+      "description": "A locally hosted loop of clips you own the rights to.",
+      "accent": "#8FD14F",
+      "streamUri": "http://192.168.1.10:8080/zaman/index.m3u8",
+      "playback": "hls",
+      "demo": false
+    },
+    {
+      "id": "mp4-sample",
+      "name": "MP4 Channel",
+      "nameAr": "",
+      "logoText": "MP",
+      "category": "Personal",
+      "description": "A single MP4 file served over HTTP.",
+      "accent": "#57A6FF",
+      "streamUri": "http://192.168.1.10:8080/film.mp4",
+      "playback": "mp4",
+      "demo": false
+    }
+  ]
+}

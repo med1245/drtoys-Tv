@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "network": "Zaman TV",
+  "note": "streamUri is intentionally empty for the nostalgic channels: the reference site serves its video from access-controlled media folders, so no public, authorized stream URL exists to reuse. Add a legitimate HLS/DASH/MP4 URL you are allowed to use (Settings > Channel source, or this file) and the channel goes live. The two demo channels use public test streams to prove playback, channel switching and error handling.",
+  "channels": [
+    {
+      "id": "spacetoon",
+      "name": "Spacetoon",
+      "nameAr": "سبيستون",
+      "logoText": "ST",
+      "category": "Classic Cartoons",
+      "description": "The morning cartoon block that raised a generation — theme songs, dubs and after-school reruns.",
+      "accent": "#F2A03B",
+      "streamUri": null,
+      "playback": "auto",
+      "demo": false
+    },
+    {
+      "id": "spacepower",
+      "name": "SpacePower",
+      "nameAr": "سبيس باور",
+      "logoText": "SP",
+      "category": "Classic Cartoons",
+      "description": "Anime heroes, transforming robots and late-night episodes recorded on VHS.",
+      "accent": "#7B6CF6",
+      "streamUri": null,
+      "playback": "auto",
+      "demo": false
+    },
+    {
+      "id": "arteenz",
+      "name": "ARTeeNZ",
+      "nameAr": "آرتينز",
+      "logoText": "AZ",
+      "category": "Classic Cartoons",
+      "description": "Cartoon classics and family films from the golden age of Arabic satellite television.",
+      "accent": "#3FB6A8",
+      "streamUri": null,
+      "playback": "auto",
+      "demo": false
+    },
+    {
+      "id": "mbc3",
+      "name": "MBC3",
+      "nameAr": "إم بي سي ٣",
+      "logoText": "M3",
+      "category": "Classic Cartoons",
+      "description": "The channel that made Saturday mornings sacred: action cartoons, game shows and sitcoms.",
+      "accent": "#E85D75",
+      "streamUri": null,
+      "playback": "auto",
+      "demo": false
+    },
+    {
+      "id": "test-pattern",
+      "name": "Test Pattern",
+      "nameAr": "شاشة الاختبار",
+      "logoText": "TP",
+      "category": "Demo",
+      "description": "A public HLS test stream (Big Buck Bunny, Blender Foundation) used to verify live playback, buffering and reconnection.",
+      "accent": "#8FD14F",
+      "streamUri": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+      "playback": "hls",
+      "demo": true
+    },
+    {
+      "id": "demo-dash",
+      "name": "Demo DASH",
+      "nameAr": "بث تجريبي",
+      "logoText": "DS",
+      "category": "Demo",
+      "description": "A public MPEG-DASH test stream that verifies DASH playback support in the same player.",
+      "accent": "#57A6FF",
+      "streamUri": "https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd",
+      "playback": "dash",
+      "demo": true
+    }
+  ]
+}
