@@ -24,6 +24,7 @@ fun RemoteApp(viewModel: RemoteViewModel) {
     val saved by viewModel.savedTv.collectAsStateWithLifecycle()
     val nearby by viewModel.nearby.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
 
     var scanning by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(false) }
@@ -70,8 +71,10 @@ fun RemoteApp(viewModel: RemoteViewModel) {
                 nearby = nearby,
                 connection = connection,
                 status = status,
+                busy = busy,
                 onScanQr = { viewModel.clearStatus(); scanning = true },
-                onConnect = { host, port, pin -> viewModel.pairWithPin(host, port, pin) },
+                onConnectCode = { code -> viewModel.connectWithCode(code) },
+                onSelectNearby = { device -> viewModel.selectNearby(device) },
                 onReconnect = { viewModel.connect(it) },
                 onForget = { viewModel.forget() },
                 onRefreshNearby = { viewModel.refreshNearby() }

@@ -69,8 +69,16 @@ fun ZamanTvApp(viewModel: TvViewModel) {
     val lanAddress by viewModel.lanAddress.collectAsStateWithLifecycle()
     val serverRunning by viewModel.serverRunning.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) {
-        if (ui.bootAnimation) delay(2_300)
+    // Dismiss the boot screen as soon as the line-up is in memory (usually well under a
+    // second) instead of always waiting a fixed delay, so startup feels instant. A slow
+    // catalogue still cannot leave the TV on the boot card forever.
+    LaunchedEffect(channels.isNotEmpty()) {
+        if (channels.isNotEmpty()) {
+            if (ui.bootAnimation) delay(450)
+            viewModel.markBooted()
+            return@LaunchedEffect
+        }
+        delay(4_000)
         viewModel.markBooted()
     }
 

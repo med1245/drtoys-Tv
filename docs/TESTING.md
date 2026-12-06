@@ -27,7 +27,8 @@ remote APK, both on the same Wi-Fi (no guest-network isolation).
 2. **Channel switching** — OK "Demo DASH" → DASH stream plays. Next/Prev keys and
    the control bar both switch channels; switching while playing must not crash
    or leave a black screen for more than a second or two.
-3. **No-source state** — tune Spacetoon. The honest "NO AUTHORIZED SOURCE" panel
+3. **Live channels** — tune Spacetoon and MBC3: the public feeds should start within a
+   few seconds. Tune SpacePower or ARTeeNZ: the honest "NO AUTHORIZED SOURCE" panel
    appears with a working "CHANNEL SETUP" button; Retry is offered on errors.
 4. **Error handling** — disconnect the TV's network while a demo channel plays:
    the player retries, then shows "SIGNAL LOST" with Retry. Reconnect the network,
@@ -36,9 +37,12 @@ remote APK, both on the same Wi-Fi (no guest-network isolation).
    state; fullscreen hides all chrome and BACK exits it.
 6. **Pairing (QR)** — TV: Connect Phone. Phone: Scan QR → camera permission → scan.
    Phone should switch to the remote screen with the TV name.
-7. **Pairing (PIN)** — TV: New code. Phone: "Pair with a code" → enter the LAN address
-   and the 6 digits → connect. Test a wrong PIN: a clear error, and after 5 tries a
-   rate-limit error.
+7. **Pairing (code, no IP address)** — TV: note the 6 digits. Phone: type them into
+   "Enter the TV code" → Connect. The phone must find the TV over NSD by itself. Test a
+   wrong code: a clear error, and after 5 tries a rate-limit error. With two TVs on the
+   network, tap **Use** on the intended one before entering the code.
+7b. **Cold start** — relaunch the TV app five times: the boot card must clear as soon as
+    the channel strip appears, and the app must never crash or show a black stage.
 8. **Phone → TV commands** — every button: CH+/−, VOL+/−, OK, Back, Home, Guide,
    Fullscreen, Mute, Power. TV state must update on the phone within a frame
    (channel name, playing/paused, volume, mute).

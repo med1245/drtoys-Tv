@@ -34,6 +34,7 @@ data class PlayerState(
  * Responsibilities:
  *  - owns the single player used by the whole TV app (fast channel switching),
  *  - retries transient stream failures with backoff before surfacing an error,
+ *  - gives up on a source that never starts, so a dead channel cannot hang the TV,
  *  - distinguishes "no authorized source configured" from a real playback error.
  */
 class PlayerEngine(context: Context) {
@@ -48,11 +49,16 @@ class PlayerEngine(context: Context) {
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private var retryJob: Job? = null
+    private var stallJob: Job? = null
     private var currentChannel: Channel? = null
     private var retryCount = 0
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED) {
+                stallJob?.cancel()
+                stallJob = null
+            }
             _state.update {
                 it.copy(
                     isBuffering = playbackState == Player.STATE_BUFFERING,
@@ -81,7 +87,10 @@ class PlayerEngine(context: Context) {
     fun play(channel: Channel, volume: Float, muted: Boolean) {
         currentChannel = channel
         retryJob?.cancel()
+        stallJob?.cancel()
         retryCount = 0
+        lastVolume = volume
+        lastMuted = muted
         player.volume = if (muted) 0f else volume
 
         val uri = channel.streamUri
@@ -97,9 +106,19 @@ class PlayerEngine(context: Context) {
         }
 
         _state.value = PlayerState(channelId = channel.id, isBuffering = true)
-        player.setMediaItem(MediaItem.fromUri(uri))
-        player.prepare()
-        player.playWhenReady = true
+        runCatching {
+            player.setMediaItem(MediaItem.fromUri(uri))
+            player.prepare()
+            player.playWhenReady = true
+        }.onFailure {
+            Log.e(TAG, "Could not open ${channel.id}", it)
+            _state.value = PlayerState(
+                channelId = channel.id,
+                error = "This channel's stream could not be opened."
+            )
+            return
+        }
+        watchForStall()
     }
 
     /** User-initiated retry from the error screen. */
@@ -124,9 +143,32 @@ class PlayerEngine(context: Context) {
 
     fun release() {
         retryJob?.cancel()
+        stallJob?.cancel()
         scope.cancel()
         player.removeListener(listener)
         player.release()
+    }
+
+    /**
+     * A stream that stays in BUFFERING for too long would otherwise spin forever with
+     * no message. Treat that as a dead source and surface a real error.
+     */
+    private fun watchForStall() {
+        stallJob?.cancel()
+        stallJob = scope.launch {
+            delay(STALL_TIMEOUT_MS)
+            val state = _state.value
+            if (state.isBuffering && !state.isPlaying) {
+                retryJob?.cancel()
+                _state.update {
+                    it.copy(
+                        isBuffering = false,
+                        retrying = false,
+                        error = "No signal from this channel. It may be off air or blocked on your network."
+                    )
+                }
+            }
+        }
     }
 
     private fun scheduleRetry(error: PlaybackException) {
@@ -141,16 +183,28 @@ class PlayerEngine(context: Context) {
             }
             return
         }
+        val uri = currentChannel?.streamUri
+        if (uri.isNullOrBlank()) {
+            // The catalogue was refreshed and this channel lost its source mid-retry.
+            _state.update {
+                it.copy(isBuffering = false, isPlaying = false, retrying = false, noSource = true, error = null)
+            }
+            return
+        }
         retryCount++
         val wait = 1_500L * retryCount
         _state.update { it.copy(isBuffering = true, retrying = true, error = null) }
         retryJob?.cancel()
         retryJob = scope.launch {
             delay(wait)
-            val channel = currentChannel ?: return@launch
-            player.setMediaItem(MediaItem.fromUri(channel.streamUri!!))
-            player.prepare()
-            player.playWhenReady = true
+            val latest = currentChannel ?: return@launch
+            val target = latest.streamUri ?: return@launch
+            runCatching {
+                player.setMediaItem(MediaItem.fromUri(target))
+                player.prepare()
+                player.playWhenReady = true
+            }.onFailure { Log.w(TAG, "retry failed for ${latest.id}", it) }
+            watchForStall()
         }
     }
 
@@ -173,5 +227,6 @@ class PlayerEngine(context: Context) {
     private companion object {
         const val TAG = "PlayerEngine"
         const val MAX_RETRIES = 3
+        const val STALL_TIMEOUT_MS = 20_000L
     }
 }

@@ -9,7 +9,7 @@ frames. No internet, no accounts, no cloud relay.
 | Mechanism | Details |
 | --- | --- |
 | QR code | TV shows `zamanremote://pair?v=1&host=<ipv4>&port=<port>&pin=<6 digits>&name=<tv>` |
-| PIN entry | Phone asks for the TV address + the 6-digit PIN shown on screen |
+| Code entry | Phone asks only for the 6-digit code; the TV is located over NSD (the QR payload still carries host/port so scanning is a single step) |
 | NSD | TV registers `_zamanremote._tcp.` with TXT `name`, `v`, `pin=1`; the phone resolves it |
 | Manual | `192.168.1.24` or `192.168.1.24:8765` |
 

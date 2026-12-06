@@ -21,7 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tv
@@ -68,16 +68,17 @@ fun ConnectScreen(
     nearby: List<DiscoveredTv>,
     connection: RemoteClient.Connection,
     status: String?,
+    busy: Boolean,
     onScanQr: () -> Unit,
-    onConnect: (String, Int?, String) -> Unit,
+    onConnectCode: (String) -> Unit,
+    onSelectNearby: (DiscoveredTv) -> Unit,
     onReconnect: (SavedTv) -> Unit,
     onForget: () -> Unit,
     onRefreshNearby: () -> Unit
 ) {
-    var showForm by remember { mutableStateOf(false) }
-    var address by remember { mutableStateOf("") }
-    var pin by remember { mutableStateOf("") }
-    val busy = connection.phase == RemoteClient.Phase.CONNECTING ||
+    var code by remember { mutableStateOf("") }
+    val connecting = busy ||
+        connection.phase == RemoteClient.Phase.CONNECTING ||
         connection.phase == RemoteClient.Phase.RECONNECTING
 
     Column(
@@ -112,25 +113,25 @@ fun ConnectScreen(
         }
 
         Text(
-            "The missing remote for your living-room TV. " +
-                "Channels, volume and playback — straight from your phone, over your own Wi-Fi.",
+            "The missing remote for your living-room TV. Scan the code on the TV or type " +
+                "the 6-digit code — no addresses, no setup screens.",
             color = Sand,
             fontSize = 13.sp,
             lineHeight = 19.sp,
             modifier = Modifier.padding(top = 6.dp, bottom = 18.dp)
         )
 
-        if (busy) {
+        if (connecting) {
             StatusCard(
                 title = if (connection.phase == RemoteClient.Phase.RECONNECTING) "Reconnecting…" else "Connecting…",
-                detail = "Talking to ${connection.deviceName} on your local network.",
+                detail = status ?: "Talking to ${connection.deviceName} on your local network.",
                 tone = Amber,
                 showSpinner = true
             )
             Spacer(Modifier.height(14.dp))
         }
 
-        if (connection.phase == RemoteClient.Phase.FAILED || status != null) {
+        if (!connecting && (connection.phase == RemoteClient.Phase.FAILED || status != null)) {
             StatusCard(
                 title = "Not connected",
                 detail = status ?: connection.message ?: "The TV did not answer.",
@@ -155,7 +156,7 @@ fun ConnectScreen(
                     Column(Modifier.weight(1f)) {
                         Text("YOUR PAIRED TV", color = Sand, fontSize = 9.sp, letterSpacing = 1.5.sp)
                         Text(saved.name, color = Cream, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${saved.host}:${saved.port}", color = Sand, fontSize = 11.sp)
+                        Text("Paired over Wi-Fi", color = Sand, fontSize = 11.sp)
                     }
                     TextButton(onClick = onForget) {
                         Text("Forget", color = Sand, fontSize = 12.sp)
@@ -164,7 +165,7 @@ fun ConnectScreen(
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = { onReconnect(saved) },
-                    enabled = !busy,
+                    enabled = !connecting,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Night)
@@ -186,51 +187,49 @@ fun ConnectScreen(
 
         PanelCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Keyboard, null, tint = Amber, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Dialpad, null, tint = Amber, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text(
-                    "Pair with a code",
-                    color = Cream,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = { showForm = !showForm }) {
-                    Text(if (showForm) "Hide" else "Enter", color = Amber, fontSize = 12.sp)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Enter the TV code",
+                        color = Cream,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "The 6 digits under the QR code",
+                        color = Sand,
+                        fontSize = 11.sp
+                    )
                 }
             }
 
-            if (showForm) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = address,
-                    onValueChange = { address = it },
-                    label = { Text("TV address (e.g. 192.168.1.24)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    colors = remoteFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = { value -> pin = value.filter(Char::isDigit).take(6) },
-                    label = { Text("6-digit pairing PIN") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    colors = remoteFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { onConnect(address, null, pin) },
-                    enabled = !busy && address.isNotBlank() && pin.length >= 4,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Night)
-                ) {
-                    Text("Connect", fontWeight = FontWeight.SemiBold)
-                }
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = code,
+                onValueChange = { value -> code = value.filter(Char::isDigit).take(6) },
+                label = { Text("Pairing code") },
+                placeholder = { Text("123456", color = Sand.copy(alpha = 0.5f)) },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 22.sp,
+                    letterSpacing = 8.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                ),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                colors = remoteFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { onConnectCode(code) },
+                enabled = !connecting && code.length == 6,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Night)
+            ) {
+                Text("Connect with code", fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -262,10 +261,7 @@ fun ConnectScreen(
             )
         } else {
             nearby.forEach { device ->
-                NearbyRow(device) {
-                    address = device.host
-                    showForm = true
-                }
+                NearbyRow(device) { onSelectNearby(device) }
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -380,10 +376,10 @@ private fun NearbyRow(device: DiscoveredTv, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(device.name, color = Cream, fontSize = 14.sp)
-            Text("${device.host}:${device.port}", color = Sand, fontSize = 11.sp)
+            Text("Ready to pair", color = Sand, fontSize = 11.sp)
         }
         TextButton(onClick = onClick) {
-            Text("Pair", color = Amber, fontSize = 12.sp)
+            Text("Use", color = Amber, fontSize = 12.sp)
         }
     }
 }

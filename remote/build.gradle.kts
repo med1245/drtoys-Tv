@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Same committed sideload key as the TV app, so GitHub Actions produces APKs that
+// install over earlier builds.
+val sideloadKeystore = rootProject.file("keystore/zaman-release.jks")
+
 android {
     namespace = "com.zamantv.remote"
     compileSdk = 35
@@ -12,14 +16,26 @@ android {
         applicationId = "com.zamantv.remote"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+    }
+
+    signingConfigs {
+        if (sideloadKeystore.exists()) {
+            create("sideload") {
+                storeFile = sideloadKeystore
+                storePassword = System.getenv("ZAMAN_KEYSTORE_PASSWORD") ?: "zamantv"
+                keyAlias = System.getenv("ZAMAN_KEY_ALIAS") ?: "zaman"
+                keyPassword = System.getenv("ZAMAN_KEY_PASSWORD") ?: "zamantv"
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("sideload")
+                ?: signingConfigs.getByName("debug")
         }
     }
 

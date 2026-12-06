@@ -55,15 +55,32 @@ class ControlHub(context: Context) {
 
     val port: Int get() = server.boundPort
 
-    fun start() {
-        pairing.start()
-        val running = server.start(ZamanProtocol.DEFAULT_PORT)
-        _serverRunning.value = running
-        if (running) {
-            nsd.start(server.boundPort, deviceName, requiresPin = true)
-            scope.launch { refreshAddress() }
+    /**
+     * Starts the control plane on background threads. Called from Application.onCreate,
+     * so it must return immediately and must never let an exception reach the caller.
+     */
+    fun startAsync() {
+        scope.launch {
+            runCatching {
+                pairing.start()
+            }.onFailure { android.util.Log.w("ControlHub", "pairing start failed", it) }
+
+            val running = runCatching { server.start(ZamanProtocol.DEFAULT_PORT) }
+                .getOrElse {
+                    android.util.Log.e("ControlHub", "control server failed to bind", it)
+                    false
+                }
+            _serverRunning.value = running
+            if (running) {
+                refreshAddress()
+                runCatching {
+                    nsd.start(server.boundPort, deviceName, requiresPin = true)
+                }.onFailure { android.util.Log.w("ControlHub", "NSD advert failed", it) }
+            }
         }
     }
+
+    fun start() = startAsync()
 
     fun setChannels(channels: List<ChannelInfo>) {
         knownChannels = channels

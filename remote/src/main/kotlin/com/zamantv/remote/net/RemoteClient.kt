@@ -37,7 +37,9 @@ class RemoteClient(private val scope: CoroutineScope) {
     data class Connection(
         val phase: Phase = Phase.IDLE,
         val deviceName: String = "Zaman TV",
-        val message: String? = null
+        val message: String? = null,
+        /** Machine-readable reason from the TV (`bad_pin`, `unauthorized`, …). */
+        val errorCode: String? = null
     )
 
     private data class Target(
@@ -158,7 +160,12 @@ class RemoteClient(private val scope: CoroutineScope) {
                         else -> json.optString("message", "The TV refused the connection.")
                     }
                     manualClose = true
-                    _connection.value = Connection(Phase.FAILED, _connection.value.deviceName, message)
+                    _connection.value = Connection(
+                        phase = Phase.FAILED,
+                        deviceName = _connection.value.deviceName,
+                        message = message,
+                        errorCode = code
+                    )
                     webSocket.close(1000, code)
                 }
             }
@@ -180,9 +187,10 @@ class RemoteClient(private val scope: CoroutineScope) {
         val target = target ?: return
         if (target.token == null) {
             _connection.value = Connection(
-                Phase.FAILED,
-                _connection.value.deviceName,
-                "Could not reach the TV. Keep the TV on and on the same Wi-Fi."
+                phase = Phase.FAILED,
+                deviceName = _connection.value.deviceName,
+                message = "Could not reach the TV. Keep the TV on and on the same Wi-Fi.",
+                errorCode = "unreachable"
             )
             return
         }
@@ -194,6 +202,19 @@ class RemoteClient(private val scope: CoroutineScope) {
             delay(wait)
             if (!manualClose) open()
         }
+    }
+
+    /**
+     * Drops the current attempt without touching the saved pairing. Used when the
+     * phone is trying several televisions found on the network in turn.
+     */
+    fun cancelAttempt() {
+        manualClose = true
+        reconnectJob?.cancel()
+        socket?.cancel()
+        socket = null
+        target = null
+        _connection.value = Connection(Phase.IDLE, _connection.value.deviceName)
     }
 
     fun release() {

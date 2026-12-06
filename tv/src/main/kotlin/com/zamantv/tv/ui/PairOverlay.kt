@@ -121,7 +121,8 @@ fun PairOverlay(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (payload != null) "zamanremote://pair · ${lanAddress}:${port}" else "Connect the TV to Wi-Fi or Ethernet",
+                    if (payload != null) "Scan with Zaman Remote · new code every 5 minutes"
+                    else "Connect the TV to Wi-Fi or Ethernet",
                     color = Muted,
                     fontSize = 10.sp,
                     letterSpacing = 0.5.sp,

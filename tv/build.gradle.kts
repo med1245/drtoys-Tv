@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Stable sideload key so a new build installs over the previous one. The keystore is
+// intentionally committed: these are sideload APKs, not Play Store uploads, and GitHub
+// Actions needs the same key on every run. Override with env vars if you keep your own.
+val sideloadKeystore = rootProject.file("keystore/zaman-release.jks")
+
 android {
     namespace = "com.zamantv.tv"
     compileSdk = 35
@@ -12,14 +17,26 @@ android {
         applicationId = "com.zamantv.tv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+    }
+
+    signingConfigs {
+        if (sideloadKeystore.exists()) {
+            create("sideload") {
+                storeFile = sideloadKeystore
+                storePassword = System.getenv("ZAMAN_KEYSTORE_PASSWORD") ?: "zamantv"
+                keyAlias = System.getenv("ZAMAN_KEY_ALIAS") ?: "zaman"
+                keyPassword = System.getenv("ZAMAN_KEY_PASSWORD") ?: "zamantv"
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("sideload")
+                ?: signingConfigs.getByName("debug")
         }
     }
 

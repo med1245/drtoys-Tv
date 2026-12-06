@@ -1,7 +1,7 @@
 {
   "version": 1,
   "network": "Zaman TV",
-  "note": "streamUri is intentionally empty for the nostalgic channels: the reference site serves its video from access-controlled media folders, so no public, authorized stream URL exists to reuse. Add a legitimate HLS/DASH/MP4 URL you are allowed to use (Settings > Channel source, or this file) and the channel goes live. The two demo channels use public test streams to prove playback, channel switching and error handling.",
+  "note": "Spacetoon and MBC 3 use the broadcasters' own public HLS feeds, so those channels play out of the box. SpacePower and ARTeeNZ are not carried on any public CDN: the reference site streams them from access-controlled media folders, so this app does not guess a URL and says so on screen. Set a legitimate HLS/DASH/MP4 URL (Settings > Channel source, or this file) and the channel goes live. The last two entries are public test streams used to verify playback and error handling.",
   "channels": [
     {
       "id": "spacetoon",
@@ -9,10 +9,10 @@
       "nameAr": "سبيستون",
       "logoText": "ST",
       "category": "Classic Cartoons",
-      "description": "The morning cartoon block that raised a generation — theme songs, dubs and after-school reruns.",
+      "description": "The morning cartoon block that raised a generation — theme songs, dubs and after-school reruns. Playing the broadcaster's public Spacetoon MENA feed.",
       "accent": "#F2A03B",
-      "streamUri": null,
-      "playback": "auto",
+      "streamUri": "https://live-uae-next.spacetoongo.com/ST_MENA_NEXT/hls/r9p2hjipmw2kl.m3u8",
+      "playback": "hls",
       "demo": false
     },
     {
@@ -21,7 +21,7 @@
       "nameAr": "سبيس باور",
       "logoText": "SP",
       "category": "Classic Cartoons",
-      "description": "Anime heroes, transforming robots and late-night episodes recorded on VHS.",
+      "description": "Anime heroes, transforming robots and late-night episodes recorded on VHS. No public feed exists for this channel, so configure a source you are licensed to use.",
       "accent": "#7B6CF6",
       "streamUri": null,
       "playback": "auto",
@@ -33,7 +33,7 @@
       "nameAr": "آرتينز",
       "logoText": "AZ",
       "category": "Classic Cartoons",
-      "description": "Cartoon classics and family films from the golden age of Arabic satellite television.",
+      "description": "Cartoon classics and family films from the golden age of Arabic satellite television. No public feed exists for this channel, so configure a source you are licensed to use.",
       "accent": "#3FB6A8",
       "streamUri": null,
       "playback": "auto",
@@ -45,10 +45,10 @@
       "nameAr": "إم بي سي ٣",
       "logoText": "M3",
       "category": "Classic Cartoons",
-      "description": "The channel that made Saturday mornings sacred: action cartoons, game shows and sitcoms.",
+      "description": "The channel that made Saturday mornings sacred: action cartoons, game shows and sitcoms. Playing the MBC 3 public feed (Arabic audio) from MBC's CDN.",
       "accent": "#E85D75",
-      "streamUri": null,
-      "playback": "auto",
+      "streamUri": "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-3-usa/5d58265a862a476dc7f97694addb5ded/index.m3u8",
+      "playback": "hls",
       "demo": false
     },
     {
